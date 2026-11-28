@@ -13,6 +13,11 @@ components:
             - `in_stock_only`: Only trigger on Out Of Stock -> In Stock transitions
             - `all_changes`: Trigger on any availability change
             - `off`: Disable stock/availability tracking
+        back_in_stock_cooldown_hours:
+          type: [integer, 'null']
+          minimum: 0
+          default: 0
+          description: Minimum hours between back-in-stock notifications for each watch. Zero or null disables the cooldown.
         follow_price_changes:
           type: boolean
           default: true

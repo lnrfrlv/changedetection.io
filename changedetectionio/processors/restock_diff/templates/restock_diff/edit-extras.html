@@ -15,6 +15,10 @@
             {{ render_field(form.processor_config_restock_diff.in_stock_processing) }}
         </fieldset>
         <fieldset class="pure-group">
+            {{ render_field(form.processor_config_restock_diff.back_in_stock_cooldown_hours) }}
+            <span class="pure-form-message-inline">{{ _('Skip repeat back-in-stock notifications during this interval. Leave empty or enter 0 to disable.') }}</span>
+        </fieldset>
+        <fieldset class="pure-group">
             {{ render_checkbox_field(form.processor_config_restock_diff.follow_price_changes) }}
             <span class="pure-form-message-inline">{{ _('Changes in price should trigger a notification') }}</span>
         </fieldset>

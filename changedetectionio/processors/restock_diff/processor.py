@@ -409,6 +409,7 @@ def is_between(number, lower=None, upper=None):
 class perform_site_check(difference_detection_processor):
     screenshot = None
     xpath_data = None
+    back_in_stock_cooldown_hours = 0
 
     def _price_from_user_filters(self, watch):
         """The user picked the price with 'Filters & Triggers' (#2707): include filters, subtractive
@@ -460,6 +461,7 @@ class perform_site_check(difference_detection_processor):
     def run_changedetection(self, watch, force_reprocess=False):
         import hashlib
 
+        self.back_in_stock_cooldown_hours = 0
         if not watch:
             raise Exception("Watch no longer exists.")
 
@@ -513,10 +515,14 @@ class perform_site_check(difference_detection_processor):
         # Which restock settings to compare against?
         # Settings are stored in restock_diff.json (migrated from watch.json by update_30).
         _extra_config = self.get_extra_watch_config('restock_diff.json')
-        restock_settings = _extra_config.get('restock_diff') or {
-            'follow_price_changes': True,
-            'in_stock_processing': 'in_stock_only',
-        }
+        restock_settings = _extra_config.get('restock_diff') or {}
+        # A cooldown alone must not replace the default stock and price rules.
+        if not restock_settings.keys() - {'back_in_stock_cooldown_hours'}:
+            restock_settings = {
+                'follow_price_changes': True,
+                'in_stock_processing': 'in_stock_only',
+                **restock_settings,
+            }
 
         # See if any tags have 'activate for individual watches in this tag/group?' enabled and use the first we find
         for tag_uuid in watch.get('tags'):
@@ -702,6 +708,9 @@ class perform_site_check(difference_detection_processor):
             if restock_settings.get('in_stock_processing') == 'all_changes':
                 # All cases
                 changed_detected = True
+
+            if changed_detected and old_restock.get('in_stock') is False and update_obj['restock'].get('in_stock') is True:
+                self.back_in_stock_cooldown_hours = restock_settings.get('back_in_stock_cooldown_hours') or 0
 
         if restock_settings.get('follow_price_changes') and watch.get('restock') and update_obj.get('restock') and update_obj['restock'].get('price'):
             price = float(update_obj['restock'].get('price'))

@@ -6,12 +6,16 @@ Extracted from update_worker.py to provide standalone notification functionality
 for both sync and async workers
 """
 import datetime
+from contextlib import nullcontext
+from threading import Lock
 
 import pytz
 from loguru import logger
 import time
 
 from changedetectionio.notification import default_notification_format, valid_notification_formats
+
+_back_in_stock_cooldown_lock = Lock()
 
 
 def _group_notification_mode(tag):
@@ -532,13 +536,13 @@ class NotificationService:
                                                     timestamp_changed=dates[date_index_to]))
 
         if self.notification_q:
-            logger.debug("Queued notification for sending")
-            self.notification_q.put(n_object)
+            # NotificationQueue reports rejection with False. A standard Queue returns None on success.
+            return self.notification_q.put(n_object) is not False
         else:
             logger.debug("Not queued, no queue defined. Just returning processed data")
             return n_object
 
-    def send_content_changed_notification(self, watch_uuid):
+    def send_content_changed_notification(self, watch_uuid, *, back_in_stock_cooldown_hours=0):
         """
         Send notification when content changes are detected
         """
@@ -558,13 +562,21 @@ class NotificationService:
         # One notification per sender - the watch > group > system lookup as ever, plus any
         # group that sends on its own (see notification_senders())
         senders = notification_senders(self.datastore, watch)
-        queued = False
-        if senders:
-            queued = True
+        if not senders:
+            return False
 
-            count = watch.get('notification_alert_count', 0) + 1
-            self.datastore.update_watch(uuid=watch_uuid, update_obj={'notification_alert_count': count})
+        # Workers create separate service instances. Serialize the cooldown check, queueing and timestamp write.
+        with _back_in_stock_cooldown_lock if back_in_stock_cooldown_hours else nullcontext():
+            if back_in_stock_cooldown_hours:
+                now = time.time()
+                last_queued_at = watch.get('last_back_in_stock_alert_queued_at')
+                if last_queued_at is not None and now - last_queued_at < back_in_stock_cooldown_hours * 3600:
+                    return False
+            else:
+                count = watch.get('notification_alert_count', 0) + 1
+                self.datastore.update_watch(uuid=watch_uuid, update_obj={'notification_alert_count': count})
 
+            accepted = False
             for sender in senders:
                 n_object = NotificationContextData()
                 n_object.update(sender)
@@ -574,9 +586,16 @@ class NotificationService:
                 n_object['_llm_intent'] = watch.get('_llm_intent', '')
                 n_object['_llm_change_summary'] = watch.get('_llm_change_summary', '')
 
-                self.queue_notification_for_watch(n_object=n_object, watch=watch)
+                queued = self.queue_notification_for_watch(n_object=n_object, watch=watch)
+                accepted = queued is True or accepted
 
-        return queued
+            if back_in_stock_cooldown_hours and accepted:
+                self.datastore.update_watch(uuid=watch_uuid, update_obj={
+                    'notification_alert_count': watch.get('notification_alert_count', 0) + 1,
+                    'last_back_in_stock_alert_queued_at': time.time(),
+                })
+
+        return accepted if back_in_stock_cooldown_hours else True
 
     def send_filter_failure_notification(self, watch_uuid):
         """

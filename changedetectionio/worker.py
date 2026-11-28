@@ -636,7 +636,10 @@ async def async_update_worker(worker_id, q, notification_q, app, datastore, exec
                             if watch.history_n >= 2:
                                 logger.info(f"Change detected in UUID {uuid} - {watch['url']}")
                                 if not watch.get('notification_muted'):
-                                    await send_content_changed_notification(uuid, notification_q, datastore)
+                                    await send_content_changed_notification(
+                                        uuid, notification_q, datastore,
+                                        back_in_stock_cooldown_hours=getattr(update_handler, 'back_in_stock_cooldown_hours', 0),
+                                    )
 
                     except Exception as e:
 
@@ -822,7 +825,7 @@ def cleanup_error_artifacts(uuid, datastore):
 
 
 
-async def send_content_changed_notification(watch_uuid, notification_q, datastore):
+async def send_content_changed_notification(watch_uuid, notification_q, datastore, *, back_in_stock_cooldown_hours=0):
     """Helper function to queue notifications using the new notification service"""
     try:
         from changedetectionio.notification_service import create_notification_service
@@ -830,7 +833,9 @@ async def send_content_changed_notification(watch_uuid, notification_q, datastor
         # Create notification service instance
         notification_service = create_notification_service(datastore, notification_q)
         
-        notification_service.send_content_changed_notification(watch_uuid)
+        notification_service.send_content_changed_notification(
+            watch_uuid, back_in_stock_cooldown_hours=back_in_stock_cooldown_hours,
+        )
     except Exception as e:
         logger.error(f"Error sending notification for {watch_uuid}: {e}")
 

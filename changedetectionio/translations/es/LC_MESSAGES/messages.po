@@ -5007,6 +5007,10 @@ msgid "Off, don't follow availability/restock"
 msgstr "Apagado, no seguir disponibilidad/reabastecimiento"
 
 #: changedetectionio/processors/restock_diff/forms.py
+msgid "Back-in-stock notification cooldown (hours)"
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/forms.py
 msgid "Below price to trigger notification"
 msgstr "Precio inferior para activar la notificación"
 
@@ -5115,6 +5119,10 @@ msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Note! A Group tag overrides the restock and price detection here."
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
+msgid "Skip repeat back-in-stock notifications during this interval. Leave empty or enter 0 to disable."
 msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html

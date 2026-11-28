@@ -4879,6 +4879,10 @@ msgid "Off, don't follow availability/restock"
 msgstr "オフ：在庫状況・再入荷を追跡しない"
 
 #: changedetectionio/processors/restock_diff/forms.py
+msgid "Back-in-stock notification cooldown (hours)"
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/forms.py
 msgid "Below price to trigger notification"
 msgstr "通知をトリガーする下限価格"
 
@@ -4988,6 +4992,10 @@ msgstr "グラフを描くにはまだ価格データが足りません。監視
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Note! A Group tag overrides the restock and price detection here."
 msgstr "注意！グループタグがここでの再入荷・価格検知を上書きします。"
+
+#: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
+msgid "Skip repeat back-in-stock notifications during this interval. Leave empty or enter 0 to disable."
+msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Changes in price should trigger a notification"

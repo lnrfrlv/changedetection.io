@@ -16,6 +16,7 @@ def test_restock_edit_tab_renders_help_text(client, live_server, measure_memory_
     res = client.get(url_for("ui.ui_edit.edit_page", uuid=watch_uuid))
     assert res.status_code == 200
     assert b'id="restock-fieldset-price-group"' in res.data
+    assert b'name="processor_config_restock_diff-back_in_stock_cooldown_hours"' in res.data
     assert b'Changes in price should trigger a notification' in res.data
     # HTML inside the msgid is kept, not escaped
     assert b'when the price drops <i>below</i> this value' in res.data

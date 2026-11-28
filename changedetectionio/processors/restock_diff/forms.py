@@ -1,7 +1,8 @@
 from wtforms import (
     BooleanField,
     validators,
-    FloatField
+    FloatField,
+    IntegerField,
 )
 from wtforms.fields.choices import RadioField
 from wtforms.fields.form import FormField
@@ -17,6 +18,12 @@ class RestockSettingsForm(Form):
         ('all_changes', _l("Any availability changes")),
         ('off', _l("Off, don't follow availability/restock")),
     ], default="in_stock_only")
+
+    back_in_stock_cooldown_hours = IntegerField(
+        _l('Back-in-stock notification cooldown (hours)'),
+        [validators.Optional(), validators.NumberRange(min=0)],
+        default=0,
+    )
 
     price_change_min = FloatField(_l('Below price to trigger notification'), [validators.Optional()],
                                   render_kw={"placeholder": _l("No limit"), "size": "10"})
