@@ -184,6 +184,16 @@ Line 10"""
         self.assertIn('Line 6', output)  # 2 lines after first change
         self.assertGreater(len(lines), 6)  # Even more context
 
+    def test_overlapping_context_lines_appear_once(self):
+        before = '\n'.join(('start', 'old A', 'equal 1', 'equal 2', 'equal 3', 'old B', 'end'))
+        after = '\n'.join(('start', 'new A', 'equal 1', 'equal 2', 'equal 3', 'new B', 'end'))
+
+        output = diff.render_diff(before, after, context_lines=2, word_diff=False, include_change_type_prefix=False)
+
+        self.assertEqual(output.splitlines(), [
+            'start', 'old A', 'new A', 'equal 1', 'equal 2', 'equal 3', 'old B', 'new B', 'end',
+        ])
+
     def test_context_lines_with_include_equal(self):
         """Test that context_lines is ignored when include_equal=True"""
         before = """Line 1
