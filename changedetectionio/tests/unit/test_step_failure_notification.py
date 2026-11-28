@@ -16,7 +16,7 @@ def _make_datastore(watch_uuid, notification_url):
     watch.get = lambda key, default=None: {
         'uuid': watch_uuid,
         'url': 'https://example.com',
-        'notification_urls': [notification_url],
+        'notification_urls': [notification_url] if notification_url else [],
         'notification_format': '',
         'notification_muted': False,
     }.get(key, default)
@@ -90,3 +90,29 @@ def test_send_step_failure_notification_position_matches_step_number():
         assert f'position {step_n} could not be run' in item['notification_title']
         assert f'position {step_n + 1}' not in item['notification_title']
         assert f'position {step_n} for the web page watch' in item['notification_body']
+
+
+def test_send_step_failure_for_unknown_watch_leaves_queue_empty():
+    from changedetectionio.notification_service import NotificationService
+
+    notification_q = queue.Queue()
+    datastore, _ = _make_datastore('known-watch', 'post://localhost/test')
+    service = NotificationService(datastore=datastore, notification_q=notification_q)
+
+    service.send_step_failure_notification(watch_uuid='missing-watch', step_n=1)
+
+    assert notification_q.empty()
+    datastore.get_all_tags_for_watch.assert_not_called()
+
+
+def test_send_step_failure_without_destinations_leaves_queue_empty():
+    from changedetectionio.notification_service import NotificationService
+
+    watch_uuid = 'watch-without-destinations'
+    notification_q = queue.Queue()
+    datastore, _ = _make_datastore(watch_uuid, None)
+    service = NotificationService(datastore=datastore, notification_q=notification_q)
+
+    service.send_step_failure_notification(watch_uuid=watch_uuid, step_n=1)
+
+    assert notification_q.empty()
