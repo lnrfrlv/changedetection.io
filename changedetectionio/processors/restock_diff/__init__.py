@@ -111,6 +111,7 @@ class Watch(BaseWatch):
 
     def clear_watch(self):
         super().clear_watch()
+        self.pop('restock_notification_confirmation', None)
         self.update({'restock': Restock()})
 
     def extra_notification_token_values(self):

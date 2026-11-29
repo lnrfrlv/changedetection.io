@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: changedetection.io 0.70.4\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-28 15:32+0100\n"
+"POT-Creation-Date: 2026-11-29 10:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4861,6 +4861,10 @@ msgid "Off, don't follow availability/restock"
 msgstr ""
 
 #: changedetectionio/processors/restock_diff/forms.py
+msgid "Confirm out of stock before repeating back-in-stock alerts"
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/forms.py
 msgid "Below price to trigger notification"
 msgstr ""
 
@@ -4969,6 +4973,10 @@ msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Note! A Group tag overrides the restock and price detection here."
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
+msgid "Require two consecutive out-of-stock checks before sending another back-in-stock alert."
 msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html

@@ -13,6 +13,10 @@ components:
             - `in_stock_only`: Only trigger on Out Of Stock -> In Stock transitions
             - `all_changes`: Trigger on any availability change
             - `off`: Disable stock/availability tracking
+        confirm_out_of_stock:
+          type: boolean
+          default: false
+          description: Confirm that stock is unavailable in two consecutive checks before sending another back-in-stock alert.
         follow_price_changes:
           type: boolean
           default: true

@@ -72,7 +72,7 @@ def set_back_in_stock_response(datastore_path):
         f.write(test_return_data)
     return None
 
-def set_price_response(datastore_path, price, nonce=''):
+def set_price_response(datastore_path, price, nonce='', *, in_stock=True):
     # JSON-LD product offer so the price + availability are extracted deterministically
     # without needing a real browser (extruct parses the raw HTML).
     # `nonce` injects throwaway body content so the page checksum differs (the check actually
@@ -82,7 +82,7 @@ def set_price_response(datastore_path, price, nonce=''):
        <script type="application/ld+json">
        {"@context": "https://schema.org/", "@type": "Product", "name": "Test Product",
         "offers": {"@type": "Offer", "priceCurrency": "USD", "price": "%s",
-                   "availability": "https://schema.org/InStock"}}
+                   "availability": "https://schema.org/%s"}}
        </script>
        </head>
        <body>
@@ -90,7 +90,7 @@ def set_price_response(datastore_path, price, nonce=''):
        <!-- %s -->
        </body>
      </html>
-    """ % (price, nonce)
+    """ % (price, 'InStock' if in_stock else 'OutOfStock', nonce)
 
     with open(os.path.join(datastore_path, "endpoint-content.txt"), "w") as f:
         f.write(test_return_data)
@@ -255,6 +255,62 @@ def test_restock_detection(client, live_server, measure_memory_usage, datastore_
     res = client.get(url_for("watchlist.index"))
     assert b'not-in-stock' in res.data, "Correctly showing NOT IN STOCK in the list after it changed from IN STOCK"
 
+
+
+def test_restock_confirms_out_of_stock_before_repeating_alerts(client, live_server, datastore_path):
+    datastore = live_server.app.config['DATASTORE']
+    headers = {'x-api-key': datastore.data['settings']['application']['api_access_token']}
+    notification_url = url_for('test_notification_endpoint', _external=True).replace('http://', 'json://', 1)
+
+    set_price_response(datastore_path, price='100.00', in_stock=False)
+    result = client.post(url_for('createwatch'), headers=headers, json={
+        'url': url_for('test_endpoint', _external=True),
+        'processor': 'restock_diff',
+        'fetch_backend': 'html_requests',
+        'notification_urls': [notification_url],
+        'processor_config_restock_diff': {'confirm_out_of_stock': True},
+    })
+    assert result.status_code == 201
+    uuid = result.json['uuid']
+    watch = datastore.data['watching'][uuid]
+    wait_for_all_checks(client)
+    assert watch['restock']['in_stock'] is False
+    assert watch.get('notification_alert_count', 0) == 0
+
+    def check_page():
+        result = client.get(url_for('watch', uuid=uuid, recheck=1), headers=headers)
+        assert result.status_code == 200
+        wait_for_all_checks(client)
+
+    def observe(in_stock, price='100.00'):
+        set_price_response(datastore_path, price=price, in_stock=in_stock)
+        check_page()
+        assert watch['restock']['in_stock'] is in_stock
+
+    observe(True)
+    assert watch['notification_alert_count'] == 1
+    history_size = watch.history_n
+
+    observe(False)
+    observe(True)
+    assert watch['notification_alert_count'] == 1
+    assert watch.history_n == history_size + 2
+
+    observe(False)
+    os.unlink(os.path.join(datastore_path, 'endpoint-content.txt'))
+    check_page()
+    assert watch['last_error']
+    observe(False)
+    observe(True)
+    assert watch['notification_alert_count'] == 1
+
+    observe(False)
+    observe(False)  # Identical HTML is still a second successful observation.
+    observe(True)
+    assert watch['notification_alert_count'] == 2
+
+    observe(True, price='90.00')
+    assert watch['notification_alert_count'] == 3
 
 
 def test_restock_api_processor_state(client, live_server, measure_memory_usage, datastore_path):

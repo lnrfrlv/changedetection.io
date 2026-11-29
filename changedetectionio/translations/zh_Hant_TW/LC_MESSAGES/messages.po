@@ -4865,6 +4865,10 @@ msgid "Off, don't follow availability/restock"
 msgstr "關閉，不追蹤可用性 / 補貨"
 
 #: changedetectionio/processors/restock_diff/forms.py
+msgid "Confirm out of stock before repeating back-in-stock alerts"
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/forms.py
 msgid "Below price to trigger notification"
 msgstr "低於此價格觸發通知"
 
@@ -4973,6 +4977,10 @@ msgstr "目前尚無足夠的價格資料點以繪製圖表 - 請保持監測，
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Note! A Group tag overrides the restock and price detection here."
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
+msgid "Require two consecutive out-of-stock checks before sending another back-in-stock alert."
 msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html

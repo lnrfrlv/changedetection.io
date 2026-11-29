@@ -4954,6 +4954,10 @@ msgid "Off, don't follow availability/restock"
 msgstr "Вимк, не відстежувати наявність/поповнення"
 
 #: changedetectionio/processors/restock_diff/forms.py
+msgid "Confirm out of stock before repeating back-in-stock alerts"
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/forms.py
 msgid "Below price to trigger notification"
 msgstr "Ціна нижче для спрацювання сповіщення"
 
@@ -5062,6 +5066,10 @@ msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Note! A Group tag overrides the restock and price detection here."
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
+msgid "Require two consecutive out-of-stock checks before sending another back-in-stock alert."
 msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html

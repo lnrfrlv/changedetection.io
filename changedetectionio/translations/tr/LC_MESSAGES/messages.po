@@ -4961,6 +4961,10 @@ msgid "Off, don't follow availability/restock"
 msgstr "Kapalı, kullanılabilirliği/yeniden stoklamayı takip etme"
 
 #: changedetectionio/processors/restock_diff/forms.py
+msgid "Confirm out of stock before repeating back-in-stock alerts"
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/forms.py
 msgid "Below price to trigger notification"
 msgstr "Bildirimi tetiklemek için fiyatın altında"
 
@@ -5069,6 +5073,10 @@ msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
 msgid "Note! A Group tag overrides the restock and price detection here."
+msgstr ""
+
+#: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html
+msgid "Require two consecutive out-of-stock checks before sending another back-in-stock alert."
 msgstr ""
 
 #: changedetectionio/processors/restock_diff/templates/restock_diff/edit-extras.html

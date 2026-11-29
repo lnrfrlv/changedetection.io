@@ -18,6 +18,8 @@ class RestockSettingsForm(Form):
         ('off', _l("Off, don't follow availability/restock")),
     ], default="in_stock_only")
 
+    confirm_out_of_stock = BooleanField(_l('Confirm out of stock before repeating back-in-stock alerts'))
+
     price_change_min = FloatField(_l('Below price to trigger notification'), [validators.Optional()],
                                   render_kw={"placeholder": _l("No limit"), "size": "10"})
     price_change_max = FloatField(_l('Above price to trigger notification'), [validators.Optional()],

@@ -409,6 +409,7 @@ def is_between(number, lower=None, upper=None):
 class perform_site_check(difference_detection_processor):
     screenshot = None
     xpath_data = None
+    record_stock_transition = False
 
     def _price_from_user_filters(self, watch):
         """The user picked the price with 'Filters & Triggers' (#2707): include filters, subtractive
@@ -460,9 +461,12 @@ class perform_site_check(difference_detection_processor):
     def run_changedetection(self, watch, force_reprocess=False):
         import hashlib
 
+        self.record_stock_transition = False
         if not watch:
             raise Exception("Watch no longer exists.")
 
+        confirmation = watch.get('restock_notification_confirmation') or {}
+        pending_confirmation = confirmation.get('first_out_of_stock_check') is not None
         current_raw_document_checksum = self.get_raw_document_checksum()
         raw_changed = self.last_raw_content_checksum != current_raw_document_checksum
         logger.debug(
@@ -477,6 +481,8 @@ class perform_site_check(difference_detection_processor):
         # separate checks for trigger_text or other processing rules.
         if (not force_reprocess and
             not watch.was_edited and
+            not pending_confirmation and
+            not (confirmation and watch.get('last_error')) and
             self.last_raw_content_checksum and
             not raw_changed):
             logger.debug(f"{watch.get('uuid')} restock - raw document unchanged since last fetch, skipping reprocessing")
@@ -513,10 +519,13 @@ class perform_site_check(difference_detection_processor):
         # Which restock settings to compare against?
         # Settings are stored in restock_diff.json (migrated from watch.json by update_30).
         _extra_config = self.get_extra_watch_config('restock_diff.json')
-        restock_settings = _extra_config.get('restock_diff') or {
-            'follow_price_changes': True,
-            'in_stock_processing': 'in_stock_only',
-        }
+        restock_settings = _extra_config.get('restock_diff') or {}
+        if not restock_settings.keys() - {'confirm_out_of_stock'}:
+            restock_settings = {
+                'follow_price_changes': True,
+                'in_stock_processing': 'in_stock_only',
+                **restock_settings,
+            }
 
         # See if any tags have 'activate for individual watches in this tag/group?' enabled and use the first we find
         for tag_uuid in watch.get('tags'):
@@ -693,15 +702,35 @@ class perform_site_check(difference_detection_processor):
         changed_detected = False
         logger.debug(f"Watch UUID {watch.get('uuid')} restock check - Previous MD5: {watch.get('previous_md5')}, Fetched MD5 {fetched_md5}")
 
-        # out of stock -> back in stock only?
-        if watch.get('restock') and watch['restock'].get('in_stock') != update_obj['restock'].get('in_stock'):
-            # Yes if we only care about it going to instock, AND we are in stock
-            if restock_settings.get('in_stock_processing') == 'in_stock_only' and update_obj['restock']['in_stock']:
-                changed_detected = True
+        stock_mode = restock_settings.get('in_stock_processing')
+        in_stock = update_obj['restock'].get('in_stock')
+        previous_in_stock = old_restock.get('in_stock')
+        stock_changed = previous_in_stock != in_stock
+        back_in_stock_allowed = True
+        if restock_settings.get('confirm_out_of_stock') and stock_mode in ('in_stock_only', 'all_changes'):
+            self.record_stock_transition = stock_changed and in_stock is not None
+            back_in_stock_allowed = confirmation.get('armed', True)
+            new_confirmation = {'armed': back_in_stock_allowed}
+            if in_stock is True:
+                new_confirmation['armed'] = False
+            elif in_stock is False and not back_in_stock_allowed:
+                check_count = watch.get('check_count', 0)
+                if (confirmation.get('first_out_of_stock_check') == check_count - 1
+                        and not watch.get('last_error')):
+                    new_confirmation['armed'] = True
+                else:
+                    new_confirmation['first_out_of_stock_check'] = check_count
+            if new_confirmation != confirmation:
+                update_obj['restock_notification_confirmation'] = new_confirmation
+        elif confirmation:
+            update_obj['restock_notification_confirmation'] = None
 
-            if restock_settings.get('in_stock_processing') == 'all_changes':
-                # All cases
-                changed_detected = True
+        # out of stock -> back in stock only?
+        if old_restock and stock_changed:
+            if in_stock:
+                changed_detected = stock_mode in ('in_stock_only', 'all_changes') and back_in_stock_allowed
+            else:
+                changed_detected = stock_mode == 'all_changes'
 
         if restock_settings.get('follow_price_changes') and watch.get('restock') and update_obj.get('restock') and update_obj['restock'].get('price'):
             price = float(update_obj['restock'].get('price'))

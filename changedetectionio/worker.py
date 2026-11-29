@@ -569,7 +569,7 @@ async def async_update_worker(worker_id, q, notification_q, app, datastore, exec
 
                         datastore.update_watch(uuid=uuid, update_obj=update_obj)
 
-                        if changed_detected or not watch.history_n:
+                        if changed_detected or getattr(update_handler, 'record_stock_transition', False) or not watch.history_n:
                             if update_handler.screenshot:
                                 watch.save_screenshot(screenshot=update_handler.screenshot)
                                 # Free screenshot memory immediately after saving
@@ -633,7 +633,7 @@ async def async_update_worker(worker_id, q, notification_q, app, datastore, exec
                             del contents
 
                             # Send notifications on second+ check
-                            if watch.history_n >= 2:
+                            if changed_detected and watch.history_n >= 2:
                                 logger.info(f"Change detected in UUID {uuid} - {watch['url']}")
                                 if not watch.get('notification_muted'):
                                     await send_content_changed_notification(uuid, notification_q, datastore)

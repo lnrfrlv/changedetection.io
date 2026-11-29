@@ -682,6 +682,7 @@ class ChangeDetectionStore(DatastoreUpdatesMixin, FileSavingDataStore):
         # NOTE: dict() is shallow copy but safe since add_watch() deepcopies it
         with self.lock:
             extras = dict(self.data['watching'][uuid])
+        extras.pop('restock_notification_confirmation', None)
         # None when add_watch() refused it (e.g. PAGE_WATCH_LIMIT), having already flashed why
         return self.add_watch(url=url, extras=extras)
 
