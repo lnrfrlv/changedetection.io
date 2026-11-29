@@ -1,0 +1,48 @@
+name: ESS unit tests and coverage
+
+on:
+  push:
+    branches:
+      - ess-analysis-4301
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt coverage==7.17.5
+      - name: Run unit tests with branch coverage
+        id: tests
+        working-directory: changedetectionio
+        run: |
+          mkdir -p "$RUNNER_TEMP/ess-test-results"
+          python -m coverage run --branch --source=changedetectionio --omit='*/tests/*' \
+            -m pytest --confcutdir=tests/unit -o log_cli=false \
+            --junitxml="$RUNNER_TEMP/ess-test-results/junit.xml" tests/unit
+      - name: Write coverage reports
+        if: ${{ always() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        working-directory: changedetectionio
+        run: |
+          python -m coverage json -o "$RUNNER_TEMP/ess-test-results/coverage.json"
+          python -m coverage report -m > "$RUNNER_TEMP/ess-test-results/coverage.txt"
+          tail -n 2 "$RUNNER_TEMP/ess-test-results/coverage.txt"
+      - name: Upload test and coverage results
+        if: ${{ always() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ess-unit-tests-and-coverage
+          path: ${{ runner.temp }}/ess-test-results/
+          if-no-files-found: error
