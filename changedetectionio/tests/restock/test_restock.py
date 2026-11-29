@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 import os
 import time
+from types import SimpleNamespace
+
+import pytest
 from flask import url_for
+from changedetectionio import __version__
 from ..util import live_server_setup, wait_for_all_checks, extract_UUID_from_client, wait_for_notification_endpoint_output
 from changedetectionio.notification import (
     default_notification_body,
@@ -257,7 +261,8 @@ def test_restock_detection(client, live_server, measure_memory_usage, datastore_
 
 
 
-def test_restock_confirms_out_of_stock_before_repeating_alerts(client, live_server, datastore_path):
+@pytest.fixture
+def restock_confirmation(client, live_server, datastore_path):
     datastore = live_server.app.config['DATASTORE']
     headers = {'x-api-key': datastore.data['settings']['application']['api_access_token']}
     notification_url = url_for('test_notification_endpoint', _external=True).replace('http://', 'json://', 1)
@@ -272,8 +277,8 @@ def test_restock_confirms_out_of_stock_before_repeating_alerts(client, live_serv
     })
     assert result.status_code == 201
     uuid = result.json['uuid']
-    watch = datastore.data['watching'][uuid]
     wait_for_all_checks(client)
+    watch = datastore.data['watching'][uuid]
     assert watch['restock']['in_stock'] is False
     assert watch.get('notification_alert_count', 0) == 0
 
@@ -281,14 +286,22 @@ def test_restock_confirms_out_of_stock_before_repeating_alerts(client, live_serv
         result = client.get(url_for('watch', uuid=uuid, recheck=1), headers=headers)
         assert result.status_code == 200
         wait_for_all_checks(client)
+        return datastore.data['watching'][uuid]
 
     def observe(in_stock, price='100.00'):
         set_price_response(datastore_path, price=price, in_stock=in_stock)
-        check_page()
+        watch = check_page()
         assert watch['restock']['in_stock'] is in_stock
+        return watch
 
-    observe(True)
+    watch = observe(True)
     assert watch['notification_alert_count'] == 1
+    return SimpleNamespace(uuid=uuid, watch=watch, headers=headers, observe=observe, check_page=check_page)
+
+
+def test_restock_confirms_out_of_stock_before_repeating_alerts(restock_confirmation, datastore_path):
+    observe = restock_confirmation.observe
+    watch = restock_confirmation.watch
     history_size = watch.history_n
 
     observe(False)
@@ -298,7 +311,7 @@ def test_restock_confirms_out_of_stock_before_repeating_alerts(client, live_serv
 
     observe(False)
     os.unlink(os.path.join(datastore_path, 'endpoint-content.txt'))
-    check_page()
+    watch = restock_confirmation.check_page()
     assert watch['last_error']
     observe(False)
     observe(True)
@@ -311,6 +324,46 @@ def test_restock_confirms_out_of_stock_before_repeating_alerts(client, live_serv
 
     observe(True, price='90.00')
     assert watch['notification_alert_count'] == 3
+
+
+def test_restock_first_confirmation_survives_datastore_reload(restock_confirmation, live_server, datastore_path):
+    observe = restock_confirmation.observe
+    before_reload = observe(False)
+    datastore = live_server.app.config['DATASTORE']
+
+    datastore.reload_state(datastore_path, include_default_watches=False, version_tag=__version__)
+    after_reload = datastore.data['watching'][restock_confirmation.uuid]
+    assert after_reload is not before_reload
+    assert after_reload['check_count'] == before_reload['check_count']
+
+    observe(False)
+    assert observe(True)['notification_alert_count'] == 2
+
+
+def test_restock_disabling_confirmation_allows_next_restock_alert(client, restock_confirmation):
+    observe = restock_confirmation.observe
+    observe(False)
+    watch_url = url_for('watch', uuid=restock_confirmation.uuid)
+
+    result = client.put(watch_url, headers=restock_confirmation.headers, json={
+        'processor_config_restock_diff': {'confirm_out_of_stock': False},
+    })
+    assert result.status_code == 200
+    result = client.get(watch_url, headers=restock_confirmation.headers)
+    assert result.json['processor_config_restock_diff']['confirm_out_of_stock'] is False
+
+    assert observe(True)['notification_alert_count'] == 2
+
+
+def test_restock_combined_price_change_sends_one_alert_without_rearming(restock_confirmation):
+    observe = restock_confirmation.observe
+    observe(False)
+    watch = observe(True, price='90.00')
+    assert watch['restock']['price'] == 90.0
+    assert watch['notification_alert_count'] == 2
+
+    observe(False, price='90.00')
+    assert observe(True, price='90.00')['notification_alert_count'] == 2
 
 
 def test_restock_api_processor_state(client, live_server, measure_memory_usage, datastore_path):
